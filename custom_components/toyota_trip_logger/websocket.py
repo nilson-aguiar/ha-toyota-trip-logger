@@ -27,6 +27,7 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     """Register Toyota Trip Logger WebSocket commands."""
     websocket_api.async_register_command(hass, ws_query_trips)
     websocket_api.async_register_command(hass, ws_route_summary)
+    websocket_api.async_register_command(hass, ws_refresh_zones)
 
 
 @websocket_api.websocket_command(
@@ -115,3 +116,31 @@ async def ws_route_summary(
         return
 
     connection.send_result(msg["id"], {"routes": routes})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/refresh_zones",
+    }
+)
+@websocket_api.async_response
+async def ws_refresh_zones(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Re-apply current Home Assistant zones to all stored trips."""
+    coordinator = _get_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(
+            msg["id"], "not_configured", "Toyota Trip Logger is not configured."
+        )
+        return
+
+    try:
+        result = await coordinator.async_refresh_zones()
+    except Exception as err:
+        connection.send_error(msg["id"], "refresh_failed", str(err))
+        return
+
+    connection.send_result(msg["id"], result)

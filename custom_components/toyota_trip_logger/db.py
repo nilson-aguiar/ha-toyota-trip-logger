@@ -796,6 +796,57 @@ class TripDatabase:
             )
         return results
 
+    def get_trips_for_zone_refresh(self) -> list[dict[str, Any]]:
+        """Fetch endpoint coordinates and labels for all stored trips."""
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    f"""
+                    SELECT
+                        trip_id,
+                        start_lat, start_lon, start_zone, start_place, start_city, start_address,
+                        end_lat, end_lon, end_zone, end_place, end_city, end_address,
+                        route_label
+                    FROM {self.trips_table}
+                    """
+                )
+            ).all()
+            return [dict(r._mapping) for r in rows]
+
+    def get_all_cached_geocodes(self) -> dict[str, dict[str, Any]]:
+        """Fetch all cached reverse-geocode entries keyed by grid_key."""
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    f"""
+                    SELECT grid_key, place, city, address
+                    FROM {self.geocode_table}
+                    """
+                )
+            ).all()
+            return {str(r._mapping["grid_key"]): dict(r._mapping) for r in rows}
+
+    def update_trip_locations(self, updates: list[dict[str, Any]]) -> int:
+        """Update zone, place, and route_label fields for modified trips."""
+        if not updates:
+            return 0
+        sql = text(
+            f"""
+            UPDATE {self.trips_table}
+            SET
+                start_zone = :start_zone,
+                start_place = :start_place,
+                end_zone = :end_zone,
+                end_place = :end_place,
+                route_label = :route_label
+            WHERE trip_id = :trip_id
+            """
+        )
+        with self._engine.begin() as conn:
+            for item in updates:
+                conn.execute(sql, item)
+        return len(updates)
+
     def dispose(self) -> None:
         """Dispose underlying SQLAlchemy engine pool."""
         self._engine.dispose()

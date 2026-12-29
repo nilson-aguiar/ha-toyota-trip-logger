@@ -6,6 +6,7 @@
   const CARD_TAG = "toyota-trip-explorer-card";
   const WS_TRIPS = "toyota_trip_logger/query_trips";
   const WS_ROUTES = "toyota_trip_logger/route_summary";
+  const WS_REFRESH_ZONES = "toyota_trip_logger/refresh_zones";
   const SUPPORTS_INVOKERS = "commandForElement" in HTMLButtonElement.prototype;
   const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   const DATE_FMT = new Intl.DateTimeFormat(undefined, {
@@ -148,6 +149,26 @@
       .btn:disabled {
         opacity: 0.45;
         cursor: not-allowed;
+      }
+
+      .filter-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      .notice {
+        font-size: 0.82rem;
+        color: var(--_text-muted);
+        background: var(--_surface-bg);
+        border: 1px solid var(--_divider);
+        border-radius: 6px;
+        padding: 6px 10px;
+      }
+
+      .notice:empty {
+        display: none;
       }
 
       .kpis {
@@ -629,13 +650,21 @@
       const refreshBtn = el("button", { type: "button", class: "btn", text: "Refresh" });
       refreshBtn.addEventListener("click", () => this._loadData());
 
+      this._refreshZonesBtn = el("button", {
+        type: "button",
+        class: "btn",
+        text: "Refresh Zones",
+      });
+      this._refreshZonesBtn.addEventListener("click", () => this._refreshZones());
+
       const filters = el("div", { class: "filters" }, [
         el("label", { class: "filter-field", for: "days-filter", text: "Period" }, [this._daysSelect]),
         el("label", { class: "filter-field search-field", for: "search-filter", text: "Search From / To" }, [this._searchInput]),
         el("label", { class: "filter-field", for: "dist-filter", text: "Min km" }, [this._minDistInput]),
-        refreshBtn,
+        el("div", { class: "filter-actions" }, [refreshBtn, this._refreshZonesBtn]),
       ]);
 
+      this._noticeEl = el("div", { class: "notice" });
       this._kpiContainer = el("div", { class: "kpis" });
       this._statusEl = el("div", { class: "sr-only", role: "status", "aria-live": "polite" });
       this._contentEl = el("div");
@@ -645,6 +674,7 @@
       const card = el("ha-card", { class: "card" }, [
         header,
         filters,
+        this._noticeEl,
         this._kpiContainer,
         this._statusEl,
         this._contentEl,
@@ -662,6 +692,25 @@
       this._selectedTripId = null;
       this._renderDetail();
       this._loadData();
+    }
+
+    async _refreshZones() {
+      if (!this._hass || !this._refreshZonesBtn) return;
+      this._refreshZonesBtn.disabled = true;
+      this._noticeEl.textContent = "Refreshing zones...";
+      try {
+        const res = await this._hass.callWS({ type: WS_REFRESH_ZONES });
+        const msg = `Zones refreshed: updated ${res.updated ?? 0} of ${res.checked ?? 0} trips.`;
+        this._noticeEl.textContent = msg;
+        this._statusEl.textContent = msg;
+        await this._loadData();
+      } catch (err) {
+        const msg = err?.message || "Failed to refresh zones.";
+        this._noticeEl.textContent = msg;
+        this._statusEl.textContent = msg;
+      } finally {
+        this._refreshZonesBtn.disabled = false;
+      }
     }
 
     async _loadData() {

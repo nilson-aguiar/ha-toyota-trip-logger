@@ -142,6 +142,95 @@ def build_route_label(start_geo: dict[str, Any], end_geo: dict[str, Any]) -> str
     return f"{start_label} \u2192 {end_label}"
 
 
+def reapply_zones_to_db(db: Any, zones: list[dict[str, Any]]) -> dict[str, int]:
+    """Re-match all stored trip endpoints against current HA zones (no API calls)."""
+    trips = db.get_trips_for_zone_refresh()
+    cache = db.get_all_cached_geocodes()
+
+    def _recompute_endpoint(
+        lat: float | None,
+        lon: float | None,
+        old_zone: str | None,
+        old_place: str | None,
+        city: str | None,
+    ) -> tuple[str | None, str | None]:
+        new_zone = match_zone(lat, lon, zones)
+        if new_zone:
+            return new_zone, new_zone
+        if old_zone is not None:
+            cached = (
+                cache.get(grid_key(lat, lon))
+                if lat is not None and lon is not None
+                else None
+            )
+            return None, (cached or {}).get("place") or city
+        return None, old_place
+
+    updates: list[dict[str, Any]] = []
+    for trip in trips:
+        new_start_zone, new_start_place = _recompute_endpoint(
+            trip.get("start_lat"),
+            trip.get("start_lon"),
+            trip.get("start_zone"),
+            trip.get("start_place"),
+            trip.get("start_city"),
+        )
+        new_end_zone, new_end_place = _recompute_endpoint(
+            trip.get("end_lat"),
+            trip.get("end_lon"),
+            trip.get("end_zone"),
+            trip.get("end_place"),
+            trip.get("end_city"),
+        )
+
+        start_geo = {
+            "zone": new_start_zone,
+            "place": new_start_place,
+            "city": trip.get("start_city"),
+            "lat": trip.get("start_lat"),
+            "lon": trip.get("start_lon"),
+        }
+        end_geo = {
+            "zone": new_end_zone,
+            "place": new_end_place,
+            "city": trip.get("end_city"),
+            "lat": trip.get("end_lat"),
+            "lon": trip.get("end_lon"),
+        }
+        new_route = build_route_label(start_geo, end_geo)
+
+        old_tuple = (
+            trip.get("start_zone"),
+            trip.get("start_place"),
+            trip.get("end_zone"),
+            trip.get("end_place"),
+            trip.get("route_label"),
+        )
+        new_tuple = (
+            new_start_zone,
+            new_start_place,
+            new_end_zone,
+            new_end_place,
+            new_route,
+        )
+        if new_tuple != old_tuple:
+            updates.append(
+                {
+                    "trip_id": trip["trip_id"],
+                    "start_zone": new_start_zone,
+                    "start_place": new_start_place,
+                    "end_zone": new_end_zone,
+                    "end_place": new_end_place,
+                    "route_label": new_route,
+                }
+            )
+
+    if updates:
+        db.update_trip_locations(updates)
+
+    return {"checked": len(trips), "updated": len(updates)}
+
+
 class TripGeocoder:
     """Rate-limited, PostgreSQL-cached reverse geocoder backed by Nominatim."""
 

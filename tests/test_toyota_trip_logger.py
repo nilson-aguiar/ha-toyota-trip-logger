@@ -376,6 +376,61 @@ class TestTripDatabase(unittest.TestCase):
         self.assertAlmostEqual(routes[0]["avg_speed_kmh"], 60.0, places=1)
         self.assertAlmostEqual(routes[0]["max_speed_kmh"], 70.0, places=1)
 
+    def test_reapply_zones_add_rename_remove(self) -> None:
+        self._insert("tz1", "Utrecht \u2192 Home", 30000, 1, "Utrecht", "Home")
+        # Seed geocode cache for start coordinate (52.1054, 5.1825)
+        self.db.set_cached_geocode(
+            geo_mod.grid_key(52.1054, 5.1825),
+            52.1054,
+            5.1825,
+            "Narcisstraat, Utrecht",
+            "Utrecht",
+            "Narcisstraat, Utrecht, NL",
+        )
+        home_zone = {
+            "name": "Home",
+            "latitude": 52.0348722,
+            "longitude": 5.5522864,
+            "radius": 100,
+        }
+        work_zone = {
+            "name": "Work",
+            "latitude": 52.1054,
+            "longitude": 5.1825,
+            "radius": 150,
+        }
+
+        # Add Work zone
+        res = geo_mod.reapply_zones_to_db(self.db, [home_zone, work_zone])
+        self.assertEqual(res, {"checked": 1, "updated": 1})
+        latest = self.db.get_latest_trip()
+        assert latest is not None
+        self.assertEqual(latest["start_zone"], "Work")
+        self.assertEqual(latest["start_place"], "Work")
+        self.assertEqual(latest["start_city"], "Utrecht")
+        self.assertEqual(latest["route_label"], "Work \u2192 Home")
+
+        # Re-run unchanged -> no updates
+        res_noop = geo_mod.reapply_zones_to_db(self.db, [home_zone, work_zone])
+        self.assertEqual(res_noop, {"checked": 1, "updated": 0})
+
+        # Rename Work -> Office
+        office_zone = {**work_zone, "name": "Office"}
+        res_rename = geo_mod.reapply_zones_to_db(self.db, [home_zone, office_zone])
+        self.assertEqual(res_rename, {"checked": 1, "updated": 1})
+        latest = self.db.get_latest_trip()
+        assert latest is not None
+        self.assertEqual(latest["route_label"], "Office \u2192 Home")
+
+        # Remove Office -> restores cached place & city route label
+        res_remove = geo_mod.reapply_zones_to_db(self.db, [home_zone])
+        self.assertEqual(res_remove, {"checked": 1, "updated": 1})
+        latest = self.db.get_latest_trip()
+        assert latest is not None
+        self.assertIsNone(latest["start_zone"])
+        self.assertEqual(latest["start_place"], "Narcisstraat, Utrecht")
+        self.assertEqual(latest["route_label"], "Utrecht \u2192 Home")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -65,3 +65,7 @@ search_trips:
         number:
           min: 0
           mode: box
+
+refresh_zones:
+  name: Refresh zones on stored trips
+  description: Re-match all previously logged trip coordinates against your current Home Assistant zones locally (no external geocoding API calls) and update route labels where changed.

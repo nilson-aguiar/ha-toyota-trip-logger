@@ -10,7 +10,13 @@ from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, Supp
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
-from .const import DEFAULT_BACKFILL_DAYS, DOMAIN, SERVICE_BACKFILL, SERVICE_SEARCH_TRIPS
+from .const import (
+    DEFAULT_BACKFILL_DAYS,
+    DOMAIN,
+    SERVICE_BACKFILL,
+    SERVICE_REFRESH_ZONES,
+    SERVICE_SEARCH_TRIPS,
+)
 from .coordinator import TripLoggerCoordinator
 
 BACKFILL_SCHEMA = vol.Schema(
@@ -87,4 +93,18 @@ def async_register_services(hass: HomeAssistant) -> None:
             handle_search_trips,
             schema=SEARCH_SCHEMA,
             supports_response=SupportsResponse.ONLY,
+        )
+
+    async def handle_refresh_zones(call: ServiceCall) -> ServiceResponse:
+        coordinator = _get_primary_coordinator(hass)
+        result: dict[str, Any] = await coordinator.async_refresh_zones()
+        return result
+
+    if not hass.services.has_service(DOMAIN, SERVICE_REFRESH_ZONES):
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_REFRESH_ZONES,
+            handle_refresh_zones,
+            schema=vol.Schema({}),
+            supports_response=SupportsResponse.OPTIONAL,
         )

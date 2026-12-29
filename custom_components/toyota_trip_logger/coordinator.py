@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import DOMAIN
 from .db import TripDatabase, parse_trip_dict
-from .geocoder import TripGeocoder, build_route_label
+from .geocoder import TripGeocoder, build_route_label, reapply_zones_to_db
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -183,4 +183,22 @@ class TripLoggerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         result = await self.async_ingest_trips(ordered_trips)
         result["scanned_states"] = len(states)
         result["unique_found"] = len(ordered_trips)
+        return result
+
+    async def async_refresh_zones(self) -> dict[str, int]:
+        """Re-apply current Home Assistant zones to all stored trips locally."""
+        async with self._ingest_lock:
+            zones = self._collect_zones()
+            result: dict[str, int] = await self.hass.async_add_executor_job(
+                reapply_zones_to_db, self.db, zones
+            )
+
+        if result["updated"] > 0:
+            await self.async_refresh()
+
+        _LOGGER.info(
+            "Refreshed zones across %d trips (%d updated)",
+            result["checked"],
+            result["updated"],
+        )
         return result
