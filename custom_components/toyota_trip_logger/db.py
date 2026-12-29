@@ -678,6 +678,8 @@ class TripDatabase:
                 SUM(distance_m) AS total_distance_m,
                 SUM(duration_s) AS total_duration_s,
                 SUM(fuel_consumption_ml) AS total_fuel_ml,
+                AVG(average_speed_kmh) AS avg_speed_kmh,
+                MAX(average_speed_kmh) AS max_speed_kmh,
                 AVG(fuel_economy_kml) AS avg_fuel_economy_kml,
                 AVG(ev_ratio_pct) AS avg_ev_ratio_pct,
                 AVG(score_global) AS avg_score_global
@@ -711,6 +713,8 @@ class TripDatabase:
             "total_distance_km": round(float(total_dist_m) / 1000.0, 1) if total_dist_m else 0.0,
             "total_duration_min": round(float(total_dur_s) / 60.0, 0) if total_dur_s else 0.0,
             "total_fuel_l": round(float(total_fuel_ml) / 1000.0, 2) if total_fuel_ml else 0.0,
+            "avg_speed_kmh": _round_or_none(s_row.get("avg_speed_kmh"), 1),
+            "max_speed_kmh": _round_or_none(s_row.get("max_speed_kmh"), 1),
             "avg_fuel_economy_kml": _round_or_none(s_row.get("avg_fuel_economy_kml"), 1),
             "avg_ev_ratio_pct": _round_or_none(s_row.get("avg_ev_ratio_pct"), 1),
             "avg_score_global": _round_or_none(s_row.get("avg_score_global"), 0),
@@ -744,6 +748,8 @@ class TripDatabase:
                 COUNT(*) AS trip_count,
                 AVG(distance_m) AS avg_distance_m,
                 AVG(duration_s) AS avg_duration_s,
+                AVG(average_speed_kmh) AS avg_speed_kmh,
+                MAX(average_speed_kmh) AS max_speed_kmh,
                 AVG(fuel_economy_kml) AS avg_fuel_economy_kml,
                 AVG(ev_ratio_pct) AS avg_ev_ratio_pct,
                 AVG(score_global) AS avg_score_global,
@@ -778,6 +784,8 @@ class TripDatabase:
                         if avg_dur_s is not None
                         else None
                     ),
+                    "avg_speed_kmh": _round_or_none(m.get("avg_speed_kmh"), 1),
+                    "max_speed_kmh": _round_or_none(m.get("max_speed_kmh"), 1),
                     "avg_fuel_economy_kml": _round_or_none(
                         m.get("avg_fuel_economy_kml"), 1
                     ),

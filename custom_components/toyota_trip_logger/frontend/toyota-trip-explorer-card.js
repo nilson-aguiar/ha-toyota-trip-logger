@@ -186,7 +186,7 @@
 
       table {
         width: 100%;
-        min-inline-size: 640px;
+        min-inline-size: 760px;
         border-collapse: separate;
         border-spacing: 0;
         font-size: 0.85rem;
@@ -422,10 +422,11 @@
           --label-2: "Route";
           --label-3: "Distance";
           --label-4: "Duration";
-          --label-5: "Fuel";
-          --label-6: "Economy";
-          --label-7: "EV %";
-          --label-8: "Score";
+          --label-5: "Avg Speed";
+          --label-6: "Fuel";
+          --label-7: "Economy";
+          --label-8: "EV %";
+          --label-9: "Score";
         }
 
         table#routes-table {
@@ -433,9 +434,11 @@
           --label-2: "Trips";
           --label-3: "Avg Dist";
           --label-4: "Avg Dur";
-          --label-5: "Avg Econ";
-          --label-6: "Avg EV %";
-          --label-7: "Avg Score";
+          --label-5: "Avg Speed";
+          --label-6: "Max Avg Spd";
+          --label-7: "Avg Econ";
+          --label-8: "Avg EV %";
+          --label-9: "Avg Score";
         }
 
         td:nth-child(2)::before { content: var(--label-2) ": "; }
@@ -445,6 +448,7 @@
         td:nth-child(6)::before { content: var(--label-6) ": "; }
         td:nth-child(7)::before { content: var(--label-7) ": "; }
         td:nth-child(8)::before { content: var(--label-8) ": "; }
+        td:nth-child(9)::before { content: var(--label-9) ": "; }
       }
     }
   `;
@@ -716,6 +720,8 @@
       const items = [
         ["Trips", fmt(s.trip_count)],
         ["Distance", fmt(s.total_distance_km, " km")],
+        ["Avg Speed", fmt(s.avg_speed_kmh, " km/h")],
+        ["Max Avg Spd", fmt(s.max_speed_kmh, " km/h")],
         ["Fuel", fmt(s.total_fuel_l, " L")],
         ["Avg Econ", fmt(s.avg_fuel_economy_kml, " km/L")],
         ["Avg EV", fmt(s.avg_ev_ratio_pct, " %")],
@@ -877,6 +883,11 @@
             }),
             el("td", {
               "data-align": "right",
+              "data-value": trip.average_speed_kmh ?? "",
+              text: fmt(trip.average_speed_kmh, " km/h"),
+            }),
+            el("td", {
+              "data-align": "right",
               "data-value": trip.fuel_l ?? "",
               text: fmt(trip.fuel_l, " L"),
             }),
@@ -911,6 +922,7 @@
             this._makeHeaderCell("trips-table", "Route", "text"),
             this._makeHeaderCell("trips-table", "Distance", "number"),
             this._makeHeaderCell("trips-table", "Duration", "number"),
+            this._makeHeaderCell("trips-table", "Avg Speed", "number"),
             this._makeHeaderCell("trips-table", "Fuel", "number"),
             this._makeHeaderCell("trips-table", "Economy", "number"),
             this._makeHeaderCell("trips-table", "EV %", "number"),
@@ -971,6 +983,16 @@
             }),
             el("td", {
               "data-align": "right",
+              "data-value": route.avg_speed_kmh ?? "",
+              text: fmt(route.avg_speed_kmh, " km/h"),
+            }),
+            el("td", {
+              "data-align": "right",
+              "data-value": route.max_speed_kmh ?? "",
+              text: fmt(route.max_speed_kmh, " km/h"),
+            }),
+            el("td", {
+              "data-align": "right",
               "data-value": route.avg_fuel_economy_kml ?? "",
               text: fmt(route.avg_fuel_economy_kml, " km/L"),
             }),
@@ -999,6 +1021,8 @@
             this._makeHeaderCell("routes-table", "Trips", "number", "descending"),
             this._makeHeaderCell("routes-table", "Avg Dist", "number"),
             this._makeHeaderCell("routes-table", "Avg Dur", "number"),
+            this._makeHeaderCell("routes-table", "Avg Speed", "number"),
+            this._makeHeaderCell("routes-table", "Max Avg Spd", "number"),
             this._makeHeaderCell("routes-table", "Avg Econ", "number"),
             this._makeHeaderCell("routes-table", "Avg EV %", "number"),
             this._makeHeaderCell("routes-table", "Avg Score", "number"),

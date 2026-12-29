@@ -125,6 +125,7 @@ def _sample_trip(
     fuel_ml: float = 1314.0,
     ev_distance_m: int = 8183,
     constant_speed: int | None = 74,
+    avg_speed_kmh: float = 59.56,
 ) -> dict:
     if start_ts is None:
         start_dt = datetime.now(timezone.utc) - timedelta(hours=2)
@@ -142,7 +143,7 @@ def _sample_trip(
         "stats": {
             "distance_m": distance_m,
             "duration_s": 1810,
-            "average_speed_kmh": 59.56,
+            "average_speed_kmh": avg_speed_kmh,
             "fuel_consumption_ml": fuel_ml,
             "ev_time_s": 809,
             "ev_distance_m": ev_distance_m,
@@ -301,6 +302,7 @@ class TestTripDatabase(unittest.TestCase):
         days_ago: int,
         start_city: str,
         end_city: str,
+        avg_speed_kmh: float = 59.56,
     ) -> bool:
         start_dt = datetime.now(timezone.utc) - timedelta(days=days_ago)
         rec = db_mod.parse_trip_dict(
@@ -308,6 +310,7 @@ class TestTripDatabase(unittest.TestCase):
                 trip_id=trip_id,
                 start_ts=start_dt.isoformat(),
                 distance_m=distance_m,
+                avg_speed_kmh=avg_speed_kmh,
             )
         )
         assert rec is not None
@@ -327,10 +330,18 @@ class TestTripDatabase(unittest.TestCase):
         return self.db.insert_trip(rec)
 
     def test_insert_dedup_and_queries(self) -> None:
-        self.assertTrue(self._insert("t1", "Utrecht \u2192 Home", 30000, 1, "Utrecht", "Home"))
-        self.assertFalse(self._insert("t1", "Utrecht \u2192 Home", 30000, 1, "Utrecht", "Home"))
-        self.assertTrue(self._insert("t2", "Utrecht \u2192 Home", 28000, 3, "Utrecht", "Home"))
-        self.assertTrue(self._insert("t3", "Home \u2192 Amsterdam", 65000, 40, "Home", "Amsterdam"))
+        self.assertTrue(
+            self._insert("t1", "Utrecht \u2192 Home", 30000, 1, "Utrecht", "Home", avg_speed_kmh=50.0)
+        )
+        self.assertFalse(
+            self._insert("t1", "Utrecht \u2192 Home", 30000, 1, "Utrecht", "Home", avg_speed_kmh=50.0)
+        )
+        self.assertTrue(
+            self._insert("t2", "Utrecht \u2192 Home", 28000, 3, "Utrecht", "Home", avg_speed_kmh=70.0)
+        )
+        self.assertTrue(
+            self._insert("t3", "Home \u2192 Amsterdam", 65000, 40, "Home", "Amsterdam", avg_speed_kmh=90.0)
+        )
 
         self.assertTrue(self.db.trip_exists("t1"))
         self.assertFalse(self.db.trip_exists("missing"))
@@ -344,6 +355,8 @@ class TestTripDatabase(unittest.TestCase):
         last_7 = self.db.query_trips(days=7)
         self.assertEqual(last_7["total"], 2)
         self.assertAlmostEqual(last_7["summary"]["total_distance_km"], 58.0, places=1)
+        self.assertAlmostEqual(last_7["summary"]["avg_speed_kmh"], 60.0, places=1)
+        self.assertAlmostEqual(last_7["summary"]["max_speed_kmh"], 70.0, places=1)
 
         # Case-insensitive search
         ams = self.db.query_trips(search="amster")
@@ -360,6 +373,8 @@ class TestTripDatabase(unittest.TestCase):
         self.assertEqual(routes[0]["route_label"], "Utrecht \u2192 Home")
         self.assertEqual(routes[0]["trip_count"], 2)
         self.assertAlmostEqual(routes[0]["avg_distance_km"], 29.0, places=1)
+        self.assertAlmostEqual(routes[0]["avg_speed_kmh"], 60.0, places=1)
+        self.assertAlmostEqual(routes[0]["max_speed_kmh"], 70.0, places=1)
 
 
 if __name__ == "__main__":
