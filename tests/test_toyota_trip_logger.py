@@ -11,6 +11,7 @@ import sqlite3
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 COMPONENT_DIR = (
     pathlib.Path(__file__).resolve().parent.parent
@@ -169,10 +170,45 @@ class TestHelpers(unittest.TestCase):
                 db_mod.validate_schema_name(bad)
 
     def test_normalize_db_url(self) -> None:
-        self.assertEqual(
-            db_mod.normalize_db_url("postgres://u:p@h/db"),
-            "postgresql://u:p@h/db",
-        )
+        with patch("importlib.util.find_spec", side_effect=lambda n: None):
+            self.assertEqual(
+                db_mod.normalize_db_url("postgres://u:p@h/db"),
+                "postgresql://u:p@h/db",
+            )
+
+        def only_psycopg2(name: str):
+            return object() if name == "psycopg2" else None
+
+        with patch("importlib.util.find_spec", side_effect=only_psycopg2):
+            self.assertEqual(
+                db_mod.normalize_db_url("postgresql+psycopg://u:p@h/db"),
+                "postgresql+psycopg2://u:p@h/db",
+            )
+            self.assertEqual(
+                db_mod.normalize_db_url("postgresql://u:p@h/db"),
+                "postgresql+psycopg2://u:p@h/db",
+            )
+            self.assertEqual(
+                db_mod.normalize_db_url("postgres://u:p@h/db"),
+                "postgresql+psycopg2://u:p@h/db",
+            )
+            self.assertEqual(
+                db_mod.normalize_db_url("postgresql+psycopg2://u:p@h/db"),
+                "postgresql+psycopg2://u:p@h/db",
+            )
+
+        def only_psycopg(name: str):
+            return object() if name == "psycopg" else None
+
+        with patch("importlib.util.find_spec", side_effect=only_psycopg):
+            self.assertEqual(
+                db_mod.normalize_db_url("postgresql+psycopg2://u:p@h/db"),
+                "postgresql+psycopg://u:p@h/db",
+            )
+            self.assertEqual(
+                db_mod.normalize_db_url("postgresql://u:p@h/db"),
+                "postgresql+psycopg://u:p@h/db",
+            )
 
     def test_parse_trip_dict(self) -> None:
         parsed = db_mod.parse_trip_dict(_sample_trip())

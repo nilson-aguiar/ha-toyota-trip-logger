@@ -8,6 +8,7 @@ from typing import Any
 
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.recorder import get_instance as get_recorder_instance
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
@@ -73,7 +74,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     schema = entry.data.get(CONF_DB_SCHEMA, DEFAULT_SCHEMA)
 
     try:
-        db_url = resolve_db_url(entry.data.get(CONF_DB_URL))
+        recorder_url = None
+        try:
+            recorder_url = get_recorder_instance(hass).db_url
+        except Exception:
+            recorder_url = None
+        db_url = resolve_db_url(entry.data.get(CONF_DB_URL), fallback_url=recorder_url)
         db = TripDatabase(db_url, schema=schema)
         await hass.async_add_executor_job(db.ensure_schema)
     except Exception as err:

@@ -7,6 +7,7 @@ independently against SQLite while running against PostgreSQL in production.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import importlib.util
 import json
 import os
 import re
@@ -32,19 +33,51 @@ def validate_schema_name(schema: str) -> str:
     return cleaned
 
 
+def available_pg_drivers() -> list[str]:
+    """Return installed PostgreSQL DBAPI driver modules."""
+    drivers = []
+    for name in ("psycopg2", "psycopg", "psycopg2cffi", "pg8000"):
+        if importlib.util.find_spec(name) is not None:
+            drivers.append(name)
+    return drivers
+
+
 def normalize_db_url(raw_url: str) -> str:
-    """Normalize SQLAlchemy database URL."""
+    """Normalize SQLAlchemy database URL and match the installed PostgreSQL driver."""
     cleaned = (raw_url or "").strip()
     if cleaned.startswith("postgres://"):
         cleaned = "postgresql://" + cleaned[len("postgres://") :]
+
+    has_psycopg = importlib.util.find_spec("psycopg") is not None
+    has_psycopg2 = importlib.util.find_spec("psycopg2") is not None
+
+    if cleaned.startswith("postgresql+psycopg://") and not has_psycopg and has_psycopg2:
+        cleaned = "postgresql+psycopg2://" + cleaned[len("postgresql+psycopg://") :]
+    elif (
+        cleaned.startswith("postgresql+psycopg2://")
+        and not has_psycopg2
+        and has_psycopg
+    ):
+        cleaned = "postgresql+psycopg://" + cleaned[len("postgresql+psycopg2://") :]
+    elif cleaned.startswith("postgresql://"):
+        if has_psycopg2:
+            cleaned = "postgresql+psycopg2://" + cleaned[len("postgresql://") :]
+        elif has_psycopg:
+            cleaned = "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+
     return cleaned
 
 
-def resolve_db_url(configured_url: str | None) -> str:
-    """Resolve database URL from config entry or RECORDER_DB_URL env var."""
-    url = normalize_db_url(configured_url or "")
+def resolve_db_url(
+    configured_url: str | None, fallback_url: str | None = None
+) -> str:
+    """Resolve database URL from config entry, RECORDER_DB_URL env var, or fallback."""
+    url = (configured_url or "").strip()
     if not url:
-        url = normalize_db_url(os.environ.get("RECORDER_DB_URL", ""))
+        url = (os.environ.get("RECORDER_DB_URL", "") or "").strip()
+    if not url:
+        url = (fallback_url or "").strip()
+    url = normalize_db_url(url)
     if not url:
         raise ValueError(
             "No database URL configured and RECORDER_DB_URL environment variable is empty."

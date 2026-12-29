@@ -1,7 +1,7 @@
 """Constants for the Toyota Trip Logger integration."""
 
 DOMAIN = "toyota_trip_logger"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 DEFAULT_SOURCE_ENTITY = "sensor.carro_corolla_recent_trips"
 DEFAULT_SCHEMA = "toyota_trips"

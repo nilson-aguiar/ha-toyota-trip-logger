@@ -7,6 +7,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.components.recorder import get_instance as get_recorder_instance
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 
@@ -20,7 +21,7 @@ from .const import (
     DEFAULT_SOURCE_ENTITY,
     DOMAIN,
 )
-from .db import TripDatabase, resolve_db_url, validate_schema_name
+from .db import TripDatabase, available_pg_drivers, resolve_db_url, validate_schema_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -61,8 +62,13 @@ class ToyotaTripLoggerConfigFlow(ConfigFlow, domain=DOMAIN):
 
             resolved_url = ""
             if not errors:
+                recorder_url = None
                 try:
-                    resolved_url = resolve_db_url(raw_db_url)
+                    recorder_url = get_recorder_instance(self.hass).db_url
+                except Exception:
+                    recorder_url = None
+                try:
+                    resolved_url = resolve_db_url(raw_db_url, fallback_url=recorder_url)
                 except ValueError:
                     errors[CONF_DB_URL] = "missing_db_url"
 
@@ -72,7 +78,11 @@ class ToyotaTripLoggerConfigFlow(ConfigFlow, domain=DOMAIN):
                         _test_db_connection, resolved_url, schema
                     )
                 except Exception as err:
-                    _LOGGER.error("Database connection test failed: %s", err)
+                    _LOGGER.error(
+                        "Database connection test failed (available drivers: %s): %s",
+                        available_pg_drivers(),
+                        err,
+                    )
                     errors["base"] = "cannot_connect"
 
             if not errors:
