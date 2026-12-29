@@ -41,7 +41,7 @@ async def async_setup_entry(
 class TripEndpointTracker(CoordinatorEntity[TripLoggerCoordinator], TrackerEntity):
     """GPS tracker marking the start or end of the most recent logged trip."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_source_type = SourceType.GPS
 
     def __init__(
@@ -55,11 +55,11 @@ class TripEndpointTracker(CoordinatorEntity[TripLoggerCoordinator], TrackerEntit
         self._endpoint = endpoint
         self._attr_device_info = device_info
         if endpoint == "start":
-            self._attr_name = "Corolla Last Trip Start"
+            self._attr_name = "Last Trip Start"
             self._attr_unique_id = f"{entry_id}_last_trip_start"
             self._attr_icon = "mdi:flag-outline"
         else:
-            self._attr_name = "Corolla Last Trip End"
+            self._attr_name = "Last Trip End"
             self._attr_unique_id = f"{entry_id}_last_trip_end"
             self._attr_icon = "mdi:flag-checkered"
 
@@ -84,12 +84,12 @@ class TripEndpointTracker(CoordinatorEntity[TripLoggerCoordinator], TrackerEntit
         return trip.get(f"{self._endpoint}_lon")
 
     @property
-    def location_name(self) -> str | None:
+    def extra_state_attributes(self) -> dict[str, Any]:
         trip = self._latest_trip
         if not trip:
-            return None
+            return {}
         p = self._endpoint
-        return endpoint_display_label(
+        place = endpoint_display_label(
             {
                 "zone": trip.get(f"{p}_zone"),
                 "place": trip.get(f"{p}_place"),
@@ -99,16 +99,10 @@ class TripEndpointTracker(CoordinatorEntity[TripLoggerCoordinator], TrackerEntit
             },
             prefer_place=True,
         )
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        trip = self._latest_trip
-        if not trip:
-            return {}
-        p = self._endpoint
         return {
             "trip_id": trip.get("trip_id"),
             "timestamp": trip.get(f"{p}_ts"),
+            "place": place,
             "address": trip.get(f"{p}_address"),
             "route_label": trip.get("route_label"),
         }

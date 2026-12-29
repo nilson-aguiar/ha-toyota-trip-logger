@@ -41,7 +41,7 @@ async def async_setup_entry(
 
 
 class _TripLoggerBaseSensor(CoordinatorEntity[TripLoggerCoordinator], SensorEntity):
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -63,7 +63,7 @@ class _TripLoggerBaseSensor(CoordinatorEntity[TripLoggerCoordinator], SensorEnti
 class LastTripRouteSensor(_TripLoggerBaseSensor):
     """Displays the latest trip's 'From → To' route with full metadata."""
 
-    _attr_name = "Corolla Last Trip Route"
+    _attr_name = "Last Trip Route"
     _attr_icon = "mdi:map-marker-path"
 
     def __init__(
@@ -130,11 +130,11 @@ class LastTripEndpointSensor(_TripLoggerBaseSensor):
         super().__init__(coordinator, entry_id, device_info)
         self._endpoint = endpoint
         if endpoint == "start":
-            self._attr_name = "Corolla Last Trip From"
+            self._attr_name = "Last Trip From"
             self._attr_unique_id = f"{entry_id}_last_trip_from"
             self._attr_icon = "mdi:map-marker-outline"
         else:
-            self._attr_name = "Corolla Last Trip To"
+            self._attr_name = "Last Trip To"
             self._attr_unique_id = f"{entry_id}_last_trip_to"
             self._attr_icon = "mdi:map-marker-check"
 
@@ -180,7 +180,7 @@ class LastTripEndpointSensor(_TripLoggerBaseSensor):
 class LoggedTripsCountSensor(_TripLoggerBaseSensor):
     """Total number of trips permanently stored in PostgreSQL."""
 
-    _attr_name = "Corolla Logged Trips Count"
+    _attr_name = "Logged Trips Count"
     _attr_unique_id_suffix = "logged_trips_count"
     _attr_icon = "mdi:database-check"
     _attr_state_class = SensorStateClass.TOTAL
