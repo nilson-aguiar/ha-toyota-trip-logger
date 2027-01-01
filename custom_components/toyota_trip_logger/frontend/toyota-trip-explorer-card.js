@@ -63,6 +63,20 @@
         gap: 10px;
       }
 
+      .header-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .header-actions {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
       .title {
         margin: 0;
         font-size: 1.15rem;
@@ -104,8 +118,8 @@
 
       .filters {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-        gap: 8px;
+        grid-template-columns: minmax(150px, 200px) minmax(200px, 1fr) minmax(90px, 120px);
+        gap: 10px;
         align-items: end;
       }
 
@@ -117,13 +131,13 @@
         color: var(--_text-muted);
       }
 
-      .filter-field.search-field {
-        grid-column: span 2;
-      }
+      @container (width < 560px) {
+        .filters {
+          grid-template-columns: 1fr 1fr;
+        }
 
-      @container (width < 520px) {
         .filter-field.search-field {
-          grid-column: span 1;
+          grid-column: 1 / -1;
         }
       }
 
@@ -141,8 +155,9 @@
         background: var(--_surface-bg);
         border: 1px solid var(--_divider);
         border-radius: 6px;
-        padding: 6px 12px;
-        min-height: 34px;
+        padding: 5px 10px;
+        min-height: 32px;
+        font-size: 0.85rem;
         cursor: pointer;
         white-space: nowrap;
       }
@@ -150,13 +165,6 @@
       .btn:disabled {
         opacity: 0.45;
         cursor: not-allowed;
-      }
-
-      .filter-actions {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        align-items: center;
       }
 
       .notice {
@@ -269,6 +277,14 @@
 
       th[data-type="number"] .sort-btn {
         justify-content: flex-end;
+      }
+
+      thead th:first-child {
+        text-align: left;
+      }
+
+      thead th:first-child .sort-btn {
+        justify-content: flex-start;
       }
 
       .sort-icon {
@@ -597,11 +613,35 @@
       this._tabTripsBtn.addEventListener("click", () => this._switchTab("trips"));
       this._tabRoutesBtn.addEventListener("click", () => this._switchTab("routes"));
 
+      const refreshBtn = el("button", { type: "button", class: "btn", text: "Refresh" });
+      refreshBtn.addEventListener("click", () => this._loadData());
+
+      this._refreshZonesBtn = el("button", {
+        type: "button",
+        class: "btn",
+        text: "Refresh Zones",
+      });
+      this._refreshZonesBtn.addEventListener("click", () => this._refreshZones());
+
+      this._backfillBtn = el("button", {
+        type: "button",
+        class: "btn",
+        text: "Backfill",
+      });
+      this._backfillBtn.addEventListener("click", () => this._runBackfill());
+
       const header = el("div", { class: "header" }, [
         this._titleEl,
-        el("div", { class: "tabs", role: "tablist", "aria-label": "View" }, [
-          this._tabTripsBtn,
-          this._tabRoutesBtn,
+        el("div", { class: "header-controls" }, [
+          el("div", { class: "header-actions" }, [
+            refreshBtn,
+            this._refreshZonesBtn,
+            this._backfillBtn,
+          ]),
+          el("div", { class: "tabs", role: "tablist", "aria-label": "View" }, [
+            this._tabTripsBtn,
+            this._tabRoutesBtn,
+          ]),
         ]),
       ]);
 
@@ -648,28 +688,10 @@
         this._loadData();
       });
 
-      const refreshBtn = el("button", { type: "button", class: "btn", text: "Refresh" });
-      refreshBtn.addEventListener("click", () => this._loadData());
-
-      this._refreshZonesBtn = el("button", {
-        type: "button",
-        class: "btn",
-        text: "Refresh Zones",
-      });
-      this._refreshZonesBtn.addEventListener("click", () => this._refreshZones());
-
-      this._backfillBtn = el("button", {
-        type: "button",
-        class: "btn",
-        text: "Backfill",
-      });
-      this._backfillBtn.addEventListener("click", () => this._runBackfill());
-
       const filters = el("div", { class: "filters" }, [
         el("label", { class: "filter-field", for: "days-filter", text: "Period" }, [this._daysSelect]),
         el("label", { class: "filter-field search-field", for: "search-filter", text: "Search From / To" }, [this._searchInput]),
         el("label", { class: "filter-field", for: "dist-filter", text: "Min km" }, [this._minDistInput]),
-        el("div", { class: "filter-actions" }, [refreshBtn, this._refreshZonesBtn, this._backfillBtn]),
       ]);
 
       this._noticeEl = el("div", { class: "notice" });
