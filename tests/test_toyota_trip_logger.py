@@ -12,6 +12,7 @@ import sys
 import types
 import unittest
 from unittest.mock import patch
+from uuid import UUID
 
 COMPONENT_DIR = (
     pathlib.Path(__file__).resolve().parent.parent
@@ -430,6 +431,67 @@ class TestTripDatabase(unittest.TestCase):
         self.assertIsNone(latest["start_zone"])
         self.assertEqual(latest["start_place"], "Narcisstraat, Utrecht")
         self.assertEqual(latest["route_label"], "Utrecht \u2192 Home")
+
+    def test_insert_trip_with_live_uuid_and_datetime_objects(self) -> None:
+        trip_uuid = UUID("d84a3056-8df5-4173-bd7f-af18b67868bb")
+        start_dt = datetime(2026, 12, 31, 11, 49, 28, tzinfo=timezone.utc)
+        end_dt = datetime(2026, 12, 31, 11, 55, 29, tzinfo=timezone.utc)
+        behaviour_dt = datetime(2026, 12, 31, 11, 51, 0, tzinfo=timezone.utc)
+
+        raw = {
+            "id": trip_uuid,
+            "source": "sb1z93be30e168438",
+            "activity_type": "drive",
+            "start_ts": start_dt,
+            "end_ts": end_dt,
+            "start": {"lat": 52.0297, "lon": 5.5437},
+            "end": {"lat": 52.0347, "lon": 5.5519},
+            "stats": {
+                "distance_m": 1289,
+                "duration_s": 361,
+                "average_speed_kmh": 12.85,
+                "fuel_consumption_ml": 113.0,
+                "ev_time_s": 207,
+                "ev_distance_m": 734,
+            },
+            "scores": {
+                "global": 80,
+                "acceleration": 73,
+                "braking": 87,
+                "advice": None,
+                "constantSpeed": None,
+            },
+            "behaviours": [
+                {"ts": behaviour_dt, "type": "A", "coachingMsgParams": None}
+            ],
+            "route_point_count": 99,
+        }
+
+        parsed = db_mod.parse_trip_dict(raw)
+        assert parsed is not None
+        self.assertEqual(parsed["trip_id"], str(trip_uuid))
+        self.assertIn("T", parsed["start_ts"])
+        self.assertIn("T", parsed["end_ts"])
+        parsed.update(
+            {
+                "start_zone": None,
+                "start_place": "Veenendaal",
+                "start_city": "Veenendaal",
+                "start_address": "Veenendaal, NL",
+                "end_zone": "Home",
+                "end_place": "Home",
+                "end_city": "Veenendaal",
+                "end_address": "Home, Veenendaal, NL",
+                "route_label": "Veenendaal \u2192 Home",
+            }
+        )
+        self.assertTrue(self.db.insert_trip(parsed))
+
+        latest = self.db.get_latest_trip()
+        assert latest is not None
+        self.assertEqual(latest["trip_id"], str(trip_uuid))
+        self.assertEqual(latest["start_ts"], start_dt.isoformat())
+        self.assertEqual(latest["behaviours"][0]["ts"], behaviour_dt.isoformat())
 
 
 if __name__ == "__main__":

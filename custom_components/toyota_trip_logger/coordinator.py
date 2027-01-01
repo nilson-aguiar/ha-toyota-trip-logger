@@ -75,6 +75,7 @@ class TripLoggerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         inserted = 0
         skipped = 0
         invalid = 0
+        errors = 0
 
         async with self._ingest_lock:
             zones = self._collect_zones()
@@ -84,48 +85,59 @@ class TripLoggerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     invalid += 1
                     continue
 
-                exists = await self.hass.async_add_executor_job(
-                    self.db.trip_exists, parsed["trip_id"]
-                )
-                if exists:
-                    skipped += 1
-                    continue
+                try:
+                    exists = await self.hass.async_add_executor_job(
+                        self.db.trip_exists, parsed["trip_id"]
+                    )
+                    if exists:
+                        skipped += 1
+                        continue
 
-                start_geo = await self.geocoder.resolve_point(
-                    parsed["start_lat"],
-                    parsed["start_lon"],
-                    zones,
-                    self.hass.async_add_executor_job,
-                )
-                end_geo = await self.geocoder.resolve_point(
-                    parsed["end_lat"],
-                    parsed["end_lon"],
-                    zones,
-                    self.hass.async_add_executor_job,
-                )
+                    start_geo = await self.geocoder.resolve_point(
+                        parsed["start_lat"],
+                        parsed["start_lon"],
+                        zones,
+                        self.hass.async_add_executor_job,
+                    )
+                    end_geo = await self.geocoder.resolve_point(
+                        parsed["end_lat"],
+                        parsed["end_lon"],
+                        zones,
+                        self.hass.async_add_executor_job,
+                    )
 
-                parsed["start_zone"] = start_geo["zone"]
-                parsed["start_place"] = start_geo["place"]
-                parsed["start_city"] = start_geo["city"]
-                parsed["start_address"] = start_geo["address"]
-                parsed["end_zone"] = end_geo["zone"]
-                parsed["end_place"] = end_geo["place"]
-                parsed["end_city"] = end_geo["city"]
-                parsed["end_address"] = end_geo["address"]
-                parsed["route_label"] = build_route_label(start_geo, end_geo)
+                    parsed["start_zone"] = start_geo["zone"]
+                    parsed["start_place"] = start_geo["place"]
+                    parsed["start_city"] = start_geo["city"]
+                    parsed["start_address"] = start_geo["address"]
+                    parsed["end_zone"] = end_geo["zone"]
+                    parsed["end_place"] = end_geo["place"]
+                    parsed["end_city"] = end_geo["city"]
+                    parsed["end_address"] = end_geo["address"]
+                    parsed["route_label"] = build_route_label(start_geo, end_geo)
 
-                was_inserted = await self.hass.async_add_executor_job(
-                    self.db.insert_trip, parsed
-                )
-                if was_inserted:
-                    inserted += 1
-                else:
-                    skipped += 1
+                    was_inserted = await self.hass.async_add_executor_job(
+                        self.db.insert_trip, parsed
+                    )
+                    if was_inserted:
+                        inserted += 1
+                    else:
+                        skipped += 1
+                except Exception:
+                    errors += 1
+                    _LOGGER.exception(
+                        "Failed to ingest Toyota trip %s", parsed.get("trip_id")
+                    )
 
         if inserted > 0:
             await self.async_refresh()
 
-        return {"inserted": inserted, "skipped": skipped, "invalid": invalid}
+        return {
+            "inserted": inserted,
+            "skipped": skipped,
+            "invalid": invalid,
+            "errors": errors,
+        }
 
     async def async_ingest_current_state(self) -> dict[str, int]:
         """Ingest trips from the current state of the source entity."""

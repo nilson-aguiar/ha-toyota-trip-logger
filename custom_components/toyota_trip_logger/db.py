@@ -6,12 +6,14 @@ independently against SQLite while running against PostgreSQL in production.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 import importlib.util
 import json
 import os
 import re
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import create_engine, text
 
@@ -113,6 +115,19 @@ def _iso_str(value: Any) -> str | None:
     return str(value)
 
 
+def _json_default(obj: Any) -> Any:
+    """Serialize non-primitive objects emitted by live HA integrations."""
+    if isinstance(obj, datetime):
+        return _iso_str(obj)
+    if isinstance(obj, date):
+        return obj.isoformat()
+    if isinstance(obj, UUID):
+        return str(obj)
+    if isinstance(obj, Decimal):
+        return float(obj)
+    return str(obj)
+
+
 def _parse_json_field(value: Any, default: Any) -> Any:
     if value is None:
         return default
@@ -166,8 +181,8 @@ def parse_trip_dict(raw_trip: dict[str, Any]) -> dict[str, Any] | None:
             if raw_trip.get("activity_type") is not None
             else None
         ),
-        "start_ts": str(start_ts),
-        "end_ts": str(end_ts),
+        "start_ts": _iso_str(start_ts),
+        "end_ts": _iso_str(end_ts),
         "start_lat": _to_float(start.get("lat")),
         "start_lon": _to_float(start.get("lon")),
         "end_lat": _to_float(end.get("lat")),
@@ -436,8 +451,12 @@ class TripDatabase:
 
     def insert_trip(self, record: dict[str, Any]) -> bool:
         """Insert a trip idempotently. Returns True if inserted, False if duplicate."""
-        behaviours_val = json.dumps(record.get("behaviours") or [])
-        raw_payload_val = json.dumps(record.get("raw_payload") or {})
+        behaviours_val = json.dumps(
+            record.get("behaviours") or [], default=_json_default
+        )
+        raw_payload_val = json.dumps(
+            record.get("raw_payload") or {}, default=_json_default
+        )
 
         behaviours_expr = "CAST(:behaviours AS JSONB)" if self.is_pg else ":behaviours"
         raw_payload_expr = "CAST(:raw_payload AS JSONB)" if self.is_pg else ":raw_payload"
