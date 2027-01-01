@@ -53,7 +53,7 @@ data:
 * **`toyota_trip_logger.backfill`** — scan HA recorder history (`days`, default `30`) and import unique trips.
 * **`toyota_trip_logger.search_trips`** — query trips by `days`, `start_date`, `end_date`, `search`, `min_distance_km`, `limit`, and `offset` (returns `trips`, `total`, and `summary`).
 * **`toyota_trip_logger.refresh_zones`** — re-match all stored trip coordinates against your current HA `zone.*` entities locally (zero Nominatim API calls) and update route labels where changed.
-* **WebSocket commands:** `toyota_trip_logger/query_trips`, `toyota_trip_logger/route_summary`, and `toyota_trip_logger/refresh_zones`.
+* **WebSocket commands:** `toyota_trip_logger/query_trips`, `toyota_trip_logger/route_summary`, `toyota_trip_logger/refresh_zones`, and `toyota_trip_logger/backfill`.
 
 ## Lovelace Card
 

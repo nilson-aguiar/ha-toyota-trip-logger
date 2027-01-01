@@ -7,6 +7,7 @@
   const WS_TRIPS = "toyota_trip_logger/query_trips";
   const WS_ROUTES = "toyota_trip_logger/route_summary";
   const WS_REFRESH_ZONES = "toyota_trip_logger/refresh_zones";
+  const WS_BACKFILL = "toyota_trip_logger/backfill";
   const SUPPORTS_INVOKERS = "commandForElement" in HTMLButtonElement.prototype;
   const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   const DATE_FMT = new Intl.DateTimeFormat(undefined, {
@@ -657,11 +658,18 @@
       });
       this._refreshZonesBtn.addEventListener("click", () => this._refreshZones());
 
+      this._backfillBtn = el("button", {
+        type: "button",
+        class: "btn",
+        text: "Backfill",
+      });
+      this._backfillBtn.addEventListener("click", () => this._runBackfill());
+
       const filters = el("div", { class: "filters" }, [
         el("label", { class: "filter-field", for: "days-filter", text: "Period" }, [this._daysSelect]),
         el("label", { class: "filter-field search-field", for: "search-filter", text: "Search From / To" }, [this._searchInput]),
         el("label", { class: "filter-field", for: "dist-filter", text: "Min km" }, [this._minDistInput]),
-        el("div", { class: "filter-actions" }, [refreshBtn, this._refreshZonesBtn]),
+        el("div", { class: "filter-actions" }, [refreshBtn, this._refreshZonesBtn, this._backfillBtn]),
       ]);
 
       this._noticeEl = el("div", { class: "notice" });
@@ -710,6 +718,29 @@
         this._statusEl.textContent = msg;
       } finally {
         this._refreshZonesBtn.disabled = false;
+      }
+    }
+
+    async _runBackfill() {
+      if (!this._hass || !this._backfillBtn) return;
+      this._backfillBtn.disabled = true;
+      if (this._refreshZonesBtn) this._refreshZonesBtn.disabled = true;
+      this._noticeEl.textContent = "Backfilling trips from recorder...";
+      try {
+        const res = await this._hass.callWS({ type: WS_BACKFILL, days: 30 });
+        const inserted = res.inserted ?? 0;
+        const skipped = res.skipped ?? 0;
+        const msg = `Backfill complete: imported ${inserted} new trip(s) (${skipped} already logged).`;
+        this._noticeEl.textContent = msg;
+        this._statusEl.textContent = msg;
+        await this._loadData();
+      } catch (err) {
+        const msg = err?.message || "Failed to backfill trips.";
+        this._noticeEl.textContent = msg;
+        this._statusEl.textContent = msg;
+      } finally {
+        this._backfillBtn.disabled = false;
+        if (this._refreshZonesBtn) this._refreshZonesBtn.disabled = false;
       }
     }
 

@@ -9,7 +9,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
-from .const import DOMAIN
+from .const import DEFAULT_BACKFILL_DAYS, DOMAIN
 from .coordinator import TripLoggerCoordinator
 
 
@@ -28,6 +28,7 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_query_trips)
     websocket_api.async_register_command(hass, ws_route_summary)
     websocket_api.async_register_command(hass, ws_refresh_zones)
+    websocket_api.async_register_command(hass, ws_backfill)
 
 
 @websocket_api.websocket_command(
@@ -141,6 +142,38 @@ async def ws_refresh_zones(
         result = await coordinator.async_refresh_zones()
     except Exception as err:
         connection.send_error(msg["id"], "refresh_failed", str(err))
+        return
+
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/backfill",
+        vol.Optional("days", default=DEFAULT_BACKFILL_DAYS): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=365)
+        ),
+    }
+)
+@websocket_api.async_response
+async def ws_backfill(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Scan HA recorder history and archive unique trips into PostgreSQL."""
+    coordinator = _get_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(
+            msg["id"], "not_configured", "Toyota Trip Logger is not configured."
+        )
+        return
+
+    try:
+        days = int(msg.get("days", DEFAULT_BACKFILL_DAYS))
+        result = await coordinator.async_backfill_from_recorder(days)
+    except Exception as err:
+        connection.send_error(msg["id"], "backfill_failed", str(err))
         return
 
     connection.send_result(msg["id"], result)
